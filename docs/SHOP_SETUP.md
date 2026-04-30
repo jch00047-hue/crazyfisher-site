@@ -50,6 +50,42 @@ Pick **one** of the three options below, then paste the URL into Admin → Shop 
 
 This option runs the entire checkout flow inside the CrazyFisher API — no Shopify, no third-party cart. Printful handles fulfillment; Stripe handles payment. The admin syncs products from Printful, marks them public, and the `/shop` page on the site handles the rest.
 
+### Graphics Builder (sub-feature of Option 4)
+
+Instead of designing products inside Printful's dashboard and then syncing them back, the **Graphics Builder** lets you create products entirely from within the CrazyFisher admin — uploading artwork files and automatically creating the Printful sync product, all in one flow.
+
+**Requirements:** Only `PRINTFUL_API_KEY` is needed (see Step 1 below). This is completely free — Printful only charges when an actual order is fulfilled. Zero inventory, zero stock, zero upfront cost.
+
+**Supported templates:**
+
+| Template | Blank | Placements | Sizes | Default Colors |
+|---|---|---|---|---|
+| T-Shirt | Bella+Canvas 3001 (catalog ID 71*) | Front, Back, Left Chest, Left Sleeve, Right Sleeve | S, M, L, XL, 2XL | Black, White |
+| Hoodie | Gildan 18500 (catalog ID 146*) | Front, Back, Left Chest, Left Sleeve, Right Sleeve | S, M, L, XL, 2XL | Black |
+| Snapback | Yupoong 6089M (catalog ID 92*) | Front Embroidery | One Size | Black |
+| Sticker | Kiss-Cut Vinyl (catalog ID 358*) | Sticker Graphic | 3"×3", 4"×4", 5.5"×5.5" | White |
+
+*\* Verify catalog IDs match your Printful account at <https://www.printful.com/dashboard/sync> — they are set as constants in `apps/api/src/routes/adminMerch.ts`.*
+
+**The 4-step flow:**
+
+1. Go to **Admin → Builder** in the sidebar.
+2. **Pick a template** — choose T-Shirt, Hoodie, Snapback, or Sticker.
+3. **Upload art per placement** — drag and drop PNG/JPG/SVG files (max 10 MB each) into the drop zones. Optional placements can be left empty. At least one placement is required.
+4. **Choose variants** — check/uncheck the size × color grid.
+5. **Review & price** — set the product name, retail price (suggested at 2.5× base cost), and currency, then click **Create Product**.
+
+The product is created in Printful automatically and saved locally as a **draft** (`isPublished: false`). Go to **Admin → Merch** to review the mockup (Printful generates it automatically) and toggle it live.
+
+**env var required:**
+
+```env
+PRINTFUL_API_KEY=sk_live_...          # Required for the builder to function
+API_BASE_URL=https://YOUR_API_DOMAIN  # Required in production so Printful can fetch uploaded art
+```
+
+`API_BASE_URL` must be the internet-reachable URL of your API server so Printful can download the uploaded artwork file from your `/uploads` directory. In local development you can use a tunnel such as [ngrok](https://ngrok.com) or upload art via public URL instead.
+
 ### Step 1 — Create a Printful account
 
 1. Sign up at <https://www.printful.com/signup>.

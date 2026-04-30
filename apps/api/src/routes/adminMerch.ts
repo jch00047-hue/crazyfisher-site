@@ -1,11 +1,14 @@
+import path from "node:path"
+import fs from "node:fs/promises"
 import { Router } from "express"
 import { z } from "zod"
-import { updateMerchProductSchema } from "@crazyfisher/shared"
+import { updateMerchProductSchema, createBuilderProductSchema } from "@crazyfisher/shared"
 import { prisma } from "../lib/prisma.js"
 import { requireAuth, requireAdmin } from "../middleware/auth.js"
 import { validateBody } from "../middleware/validate.js"
 import { env } from "../lib/env.js"
 import { printful, ConfigError } from "../lib/printful.js"
+import { upload, publicUrlFor } from "../lib/storage.js"
 
 export const adminMerchRouter = Router()
 adminMerchRouter.use(requireAuth, requireAdmin)
@@ -231,3 +234,230 @@ adminMerchRouter.post("/orders/:id/cancel", async (req, res, next) => {
     next(e)
   }
 })
+
+// ── Graphics Builder ─────────────────────────────────────────────────────────
+
+// TODO: verify these catalog product IDs against live Printful catalog at
+// https://www.printful.com/dashboard/sync — admin can adjust IDs in env or DB.
+const CATALOG_IDS = {
+  tshirt: 71,   // Bella+Canvas 3001 unisex tee
+  hoodie: 146,  // Gildan 18500 heavy blend hoodie
+  snapback: 92, // Yupoong 6089M snapback
+  sticker: 358, // Kiss-cut vinyl sticker
+} as const
+
+const BUILDER_TEMPLATES = [
+  {
+    id: "tshirt",
+    label: "T-Shirt",
+    brand: "Bella+Canvas 3001",
+    catalogProductId: CATALOG_IDS.tshirt,
+    placements: [
+      { key: "front",       label: "Front",            width: "12\"", height: "16\"", required: true },
+      { key: "back",        label: "Back",             width: "12\"", height: "16\"", required: false },
+      { key: "left_chest", label: "Left Chest Pocket", width: "4\"",  height: "4\"",  required: false },
+      { key: "sleeve_left", label: "Left Sleeve",      width: "3.5\"", height: "4\"", required: false },
+      { key: "sleeve_right", label: "Right Sleeve",    width: "3.5\"", height: "4\"", required: false },
+    ],
+    sizes: ["S", "M", "L", "XL", "2XL"],
+    defaultColors: ["Black", "White"],
+  },
+  {
+    id: "hoodie",
+    label: "Hoodie",
+    brand: "Gildan 18500",
+    catalogProductId: CATALOG_IDS.hoodie,
+    placements: [
+      { key: "front",       label: "Front",            width: "12\"", height: "16\"", required: true },
+      { key: "back",        label: "Back",             width: "12\"", height: "16\"", required: false },
+      { key: "left_chest", label: "Left Chest Pocket", width: "4\"",  height: "4\"",  required: false },
+      { key: "sleeve_left", label: "Left Sleeve",      width: "3.5\"", height: "4\"", required: false },
+      { key: "sleeve_right", label: "Right Sleeve",    width: "3.5\"", height: "4\"", required: false },
+    ],
+    sizes: ["S", "M", "L", "XL", "2XL"],
+    defaultColors: ["Black"],
+  },
+  {
+    id: "snapback",
+    label: "Snapback",
+    brand: "Yupoong 6089M",
+    catalogProductId: CATALOG_IDS.snapback,
+    placements: [
+      { key: "embroidery_front", label: "Front Embroidery", width: "3.5\"", height: "2.25\"", required: true },
+    ],
+    sizes: ["One Size"],
+    defaultColors: ["Black"],
+  },
+  {
+    id: "sticker",
+    label: "Sticker",
+    brand: "Kiss-Cut Vinyl",
+    catalogProductId: CATALOG_IDS.sticker,
+    placements: [
+      { key: "default", label: "Sticker Graphic", width: "varies", height: "varies", required: true },
+    ],
+    sizes: ["3\"\u00d73\"", "4\"\u00d74\"", "5.5\"\u00d75.5\""],
+    defaultColors: ["White"],
+  },
+] as const
+
+// ── POST /admin/merch/builder/upload ──────────────────────────────────
+
+adminMerchRouter.post(
+  "/builder/upload",
+  upload.single("file"),
+  async (req, res, next) => {
+    if (!env.PRINTFUL_API_KEY) return notConfigured(res)
+    try {
+      const file = (req as any).file
+      if (!file) return res.status(400).json({ error: "No file uploaded" })
+
+      // Validate file type (PNG / JPG / SVG)
+      const allowedMimes = ["image/png", "image/jpeg", "image/svg+xml"]
+      if (!allowedMimes.includes(file.mimetype)) {
+        return res.status(400).json({ error: "Only PNG, JPG, or SVG files are accepted" })
+      }
+
+      // File is already on disk via multer; build the local URL
+      const localUrl = publicUrlFor(file.filename)
+
+      // Upload to Printful file library by its public URL.
+      // In development the API server may not be publicly reachable, so we pass
+      // the local path URL as-is and let Printful attempt it. In production
+      // the server must be reachable from the internet.
+      const baseUrl = env.API_BASE_URL ?? `http://localhost:${env.PORT}`
+      const absoluteUrl = localUrl.startsWith("http") ? localUrl : `${baseUrl}${localUrl}`
+
+      const pfFile = await printful.uploadFileByUrl(absoluteUrl)
+
+      res.json({
+        localUrl,
+        printfulFileId: pfFile.id,
+        thumbnailUrl: pfFile.thumbnail_url,
+        filename: file.filename,
+      })
+    } catch (e) {
+      if (e instanceof ConfigError) return notConfigured(res, e.message)
+      next(e)
+    }
+  }
+)
+
+// ── GET /admin/merch/builder/templates ──────────────────────────────
+
+adminMerchRouter.get("/builder/templates", (_req, res) => {
+  res.json(BUILDER_TEMPLATES)
+})
+
+// ── POST /admin/merch/builder/create ───────────────────────────────
+
+adminMerchRouter.post(
+  "/builder/create",
+  validateBody(createBuilderProductSchema),
+  async (req, res, next) => {
+    if (!env.PRINTFUL_API_KEY) return notConfigured(res)
+
+    try {
+      const body = req.body as import("@crazyfisher/shared").CreateBuilderProductInput
+
+      // Validate at least one placement
+      const placementEntries = Object.entries(body.placements).filter(([, v]) => v != null) as [
+        string,
+        { fileId: number; localUrl: string }
+      ][]
+      if (placementEntries.length === 0) {
+        return res.status(400).json({ error: "At least one placement file is required" })
+      }
+
+      // Build sync_variants array: each variant gets all chosen placements
+      const syncVariants: import("../lib/printful.js").PrintfulSyncVariantInput[] =
+        body.variants.map((v) => ({
+          variant_id: v.catalogVariantId,
+          retail_price: (v.retailPrice ?? body.retailPrice).toFixed(2),
+          files: placementEntries.map(([placement, pf]) => ({
+            placement,
+            id: pf.fileId,
+          })),
+        }))
+
+      // Create the sync product in Printful
+      const created = await printful.createSyncProduct({
+        sync_product: {
+          name: body.productName,
+          external_id: `builder-${Date.now()}`,
+        },
+        sync_variants: syncVariants,
+      })
+
+      const sp = created.sync_product
+
+      // Store placement file refs as JSON string for re-edit
+      const printfulFiles: Record<string, { fileId: number; url: string }> = {}
+      for (const [placement, pf] of placementEntries) {
+        printfulFiles[placement] = { fileId: pf.fileId, url: pf.localUrl }
+      }
+
+      // Upsert into local MerchProduct
+      const dbProduct = await prisma.merchProduct.upsert({
+        where: { printfulSyncProductId: sp.id },
+        create: {
+          printfulSyncProductId: sp.id,
+          title: sp.name,
+          slug: slugify(sp.name),
+          basePrice: body.retailPrice,
+          currency: body.currency,
+          thumbnailUrl: sp.thumbnail_url ?? "",
+          isPublished: false,
+          printfulFiles: JSON.stringify(printfulFiles),
+        },
+        update: {
+          title: sp.name,
+          thumbnailUrl: sp.thumbnail_url ?? "",
+          printfulFiles: JSON.stringify(printfulFiles),
+        },
+      })
+
+      // Upsert variants
+      for (const sv of created.sync_variants) {
+        const price = parseFloat(sv.retail_price ?? String(body.retailPrice))
+        const imageUrl =
+          sv.files?.find((f) => f.type === "preview")?.preview_url ??
+          sv.files?.find((f) => f.type === "preview")?.thumbnail_url ??
+          sp.thumbnail_url ??
+          ""
+        await prisma.merchVariant.upsert({
+          where: { printfulSyncVariantId: sv.id },
+          create: {
+            productId: dbProduct.id,
+            printfulSyncVariantId: sv.id,
+            printfulVariantId: sv.variant_id,
+            sku: sv.sku ?? "",
+            name: sv.name,
+            size: sv.size ?? "",
+            color: sv.color ?? "",
+            retailPrice: price,
+            currency: body.currency,
+            imageUrl,
+          },
+          update: {
+            name: sv.name,
+            size: sv.size ?? "",
+            color: sv.color ?? "",
+            retailPrice: price,
+            imageUrl,
+          },
+        })
+      }
+
+      const result = await prisma.merchProduct.findUnique({
+        where: { id: dbProduct.id },
+        include: { variants: true },
+      })
+
+      res.status(201).json(result)
+    } catch (e) {
+      if (e instanceof ConfigError) return notConfigured(res, e.message)
+      next(e)
+    }
+  }
+)

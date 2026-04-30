@@ -131,3 +131,45 @@ export const updateMerchProductSchema = z.object({
   sortOrder: z.number().int().optional(),
 });
 export type UpdateMerchProductInput = z.infer<typeof updateMerchProductSchema>;
+
+// ── Graphics Builder ───────────────────────────────────────────────────────────────────
+
+export const BUILDER_TEMPLATE_IDS = ["tshirt", "hoodie", "snapback", "sticker"] as const;
+export type BuilderTemplateId = (typeof BUILDER_TEMPLATE_IDS)[number];
+
+export const placementFileSchema = z.object({
+  fileId: z.number().int().positive(),
+  localUrl: z.string().min(1),
+});
+export type PlacementFile = z.infer<typeof placementFileSchema>;
+
+export const builderVariantSchema = z.object({
+  size: z.string().min(1),
+  color: z.string().min(1),
+  catalogVariantId: z.number().int().positive(),
+  retailPrice: z.number().nonnegative().optional(),
+});
+export type BuilderVariant = z.infer<typeof builderVariantSchema>;
+
+export const createBuilderProductSchema = z.object({
+  templateId: z.enum(BUILDER_TEMPLATE_IDS),
+  productName: z.string().min(1).max(200),
+  retailPrice: z.number().nonnegative(),
+  currency: z.string().min(1).max(10).default("USD"),
+  placements: z
+    .object({
+      front: placementFileSchema.optional(),
+      back: placementFileSchema.optional(),
+      left_chest: placementFileSchema.optional(),
+      sleeve_left: placementFileSchema.optional(),
+      sleeve_right: placementFileSchema.optional(),
+      embroidery_front: placementFileSchema.optional(),
+      default: placementFileSchema.optional(),
+    })
+    .refine(
+      (p) => Object.values(p).some(Boolean),
+      { message: "At least one placement file is required" }
+    ),
+  variants: z.array(builderVariantSchema).min(1),
+});
+export type CreateBuilderProductInput = z.infer<typeof createBuilderProductSchema>;

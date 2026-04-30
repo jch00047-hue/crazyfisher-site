@@ -95,6 +95,8 @@ model MerchProduct {
   thumbnailUrl         String        @default("")
   isPublished          Boolean       @default(false)
   sortOrder            Int           @default(0)
+  // JSON string mapping placement → { fileId, url } for builder re-edit (e.g. {"front":{"fileId":123,"url":"/uploads/..."}})
+  printfulFiles        String?
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
   variants             MerchVariant[]

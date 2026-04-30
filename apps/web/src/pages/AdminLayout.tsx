@@ -12,6 +12,7 @@ import {
   Mail,
   Settings as SettingsIcon,
   LogOut,
+  Wand2,
 } from "lucide-react";
 import { Dashboard } from "@/components/admin/Dashboard";
 import { ProfileTab } from "@/components/admin/ProfileTab";
@@ -23,6 +24,7 @@ import { ShopTab } from "@/components/admin/ShopTab";
 import { SubscribersTab } from "@/components/admin/SubscribersTab";
 import { SettingsTab } from "@/components/admin/SettingsTab";
 import { MerchTab } from "@/components/admin/MerchTab";
+import { GraphicsBuilderTab } from "@/components/admin/GraphicsBuilderTab";
 
 const tabs = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -31,6 +33,7 @@ const tabs = [
   { to: "/admin/games", label: "Games", icon: Gamepad2 },
   { to: "/admin/schedule", label: "Schedule", icon: CalendarDays },
   { to: "/admin/products", label: "Merch", icon: ShoppingBag },
+  { to: "/admin/builder", label: "Builder", icon: Wand2 },
   { to: "/admin/shop", label: "Shop", icon: Store },
   { to: "/admin/subscribers", label: "Subscribers", icon: Mail },
   { to: "/admin/settings", label: "Settings", icon: SettingsIcon },
@@ -92,6 +95,7 @@ export function AdminLayout() {
           <Route path="products" element={<ProductsTab />} />
           <Route path="shop" element={<ShopTab />} />
           <Route path="merch" element={<MerchTab />} />
+          <Route path="builder" element={<GraphicsBuilderTab />} />
           <Route path="subscribers" element={<SubscribersTab />} />
           <Route path="settings" element={<SettingsTab />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />

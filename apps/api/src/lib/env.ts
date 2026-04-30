@@ -37,6 +37,8 @@ export const env = {
   STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY ?? "",
   STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET ?? "",
   STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY ?? "",
+  // ── Builder: public base URL for uploading files to Printful (must be internet-reachable in prod) ──
+  API_BASE_URL: process.env.API_BASE_URL ?? "",
   // ── Shop config ──
   SHOP_CURRENCY: process.env.SHOP_CURRENCY ?? "USD",
   SHOP_SUCCESS_URL:

@@ -1,0 +1,155 @@
+// Prisma schema — SQLite for dev, Postgres in production via DATABASE_URL.
+// Switch to Postgres in production by changing the provider line below.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  role         String   @default("admin")
+  createdAt    DateTime @default(now())
+}
+
+model Profile {
+  id           Int     @id @default(1)
+  name         String
+  tagline      String
+  heroQuote    String
+  statPrimary  String
+  statVibe     String
+  statDrop     String
+  logoUrl      String?
+  ogImageUrl   String?
+  seoTitle     String?
+  seoDesc      String?
+}
+
+model Link {
+  id           Int     @id @default(autoincrement())
+  platform     String  @unique
+  url          String
+  order        Int     @default(0)
+  liveOverride Boolean @default(false)
+}
+
+model Game {
+  id    String @id @default(cuid())
+  name  String
+  tag   String
+  order Int    @default(0)
+}
+
+model Schedule {
+  id    Int     @id @default(autoincrement())
+  day   String  @unique
+  time  String
+  label String
+  live  Boolean @default(true)
+}
+
+model Product {
+  id         String   @id @default(cuid())
+  name       String
+  category   String
+  imageUrl   String
+  price      Float?
+  productUrl String?
+  order      Int      @default(0)
+  inStock    Boolean  @default(true)
+  createdAt  DateTime @default(now())
+}
+
+model ShopSettings {
+  id         Int     @id @default(1)
+  isLive     Boolean @default(false)
+  primaryUrl String?
+  ctaLabel   String  @default("Shop All Merch")
+}
+
+model Subscriber {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  createdAt DateTime @default(now())
+  source    String?
+}
+
+// ── Printful / Merch ────────────────────────────────────────────────────────
+
+model MerchProduct {
+  id                   String        @id @default(cuid())
+  printfulSyncProductId Int          @unique
+  title                String
+  description          String        @default("")
+  slug                 String        @unique
+  // Float used for SQLite compat (Decimal not supported); switch to Decimal on Postgres
+  basePrice            Float
+  currency             String        @default("USD")
+  thumbnailUrl         String        @default("")
+  isPublished          Boolean       @default(false)
+  sortOrder            Int           @default(0)
+  createdAt            DateTime      @default(now())
+  updatedAt            DateTime      @updatedAt
+  variants             MerchVariant[]
+}
+
+model MerchVariant {
+  id                    String       @id @default(cuid())
+  productId             String
+  product               MerchProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  printfulSyncVariantId Int          @unique
+  printfulVariantId     Int
+  sku                   String       @default("")
+  name                  String
+  size                  String       @default("")
+  color                 String       @default("")
+  // Float used for SQLite compat
+  retailPrice           Float
+  currency              String       @default("USD")
+  inStock               Boolean      @default(true)
+  imageUrl              String       @default("")
+  orderItems            OrderItem[]
+}
+
+model MerchOrder {
+  id                   String      @id @default(cuid())
+  stripeSessionId      String      @unique
+  stripePaymentIntentId String?    
+  printfulOrderId      Int?
+  customerEmail        String
+  customerName         String      @default("")
+  // JSON stored as String in SQLite
+  shippingAddress      String      @default("{}")
+  // Float used for SQLite compat
+  totalAmount          Float
+  currency             String      @default("USD")
+  // Allowed values: PENDING | PAID | FULFILLING | SHIPPED | DELIVERED | CANCELED | FAILED
+  status               String      @default("PENDING")
+  trackingUrl          String?
+  trackingNumber       String?
+  createdAt            DateTime    @default(now())
+  updatedAt            DateTime    @updatedAt
+  items                OrderItem[]
+}
+
+model OrderItem {
+  id        String      @id @default(cuid())
+  orderId   String
+  order     MerchOrder  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variantId String
+  variant   MerchVariant @relation(fields: [variantId], references: [id])
+  quantity  Int
+  // Float used for SQLite compat
+  unitPrice Float
+  name      String
+  size      String      @default("")
+  color     String      @default("")
+  imageUrl  String      @default("")
+}

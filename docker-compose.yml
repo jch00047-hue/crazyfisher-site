@@ -1,0 +1,50 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: crazyfisher
+      POSTGRES_PASSWORD: crazyfisher
+      POSTGRES_DB: crazyfisher
+    ports:
+      - "5432:5432"
+    volumes:
+      - cf_db:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      DATABASE_URL: postgresql://crazyfisher:crazyfisher@db:5432/crazyfisher
+      JWT_SECRET: dev-jwt-secret-change-me
+      JWT_REFRESH_SECRET: dev-jwt-refresh-secret-change-me
+      ADMIN_EMAIL: owner@example.com
+      ADMIN_PASSWORD: ChangeThisOnFirstLogin!
+      STORAGE: local
+      CORS_ORIGINS: http://localhost:5173
+      PORT: 3001
+    ports:
+      - "3001:3001"
+    volumes:
+      - ./apps/api/uploads:/app/apps/api/uploads
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      VITE_API_URL: http://localhost:3001
+    ports:
+      - "5173:5173"
+    depends_on:
+      - api
+
+volumes:
+  cf_db:

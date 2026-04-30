@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Generate Prisma client
+        run: npx prisma generate --schema=prisma/schema.prisma
+
+      - name: Build shared
+        run: npm run build -w @crazyfisher/shared
+
+      - name: Typecheck
+        run: |
+          npm run typecheck -w @crazyfisher/api
+          npm run typecheck -w @crazyfisher/web
+
+      - name: Test (API)
+        run: npm test -w @crazyfisher/api
+
+      - name: Test (Web)
+        run: npm test -w @crazyfisher/web
+
+      - name: Build web
+        run: npm run build -w @crazyfisher/web

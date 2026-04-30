@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+.next/
+.cache/
+*.log
+.env
+.env.local
+.env.*.local
+.DS_Store
+apps/api/uploads/*
+!apps/api/uploads/.gitkeep
+apps/api/prisma/dev.db
+apps/api/prisma/dev.db-journal
+apps/api/prisma/test.db
+apps/api/prisma/test.db-journal
+*.tar.gz

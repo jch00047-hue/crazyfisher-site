@@ -1,0 +1,26 @@
+{
+  "name": "crazyfisher-site",
+  "private": true,
+  "version": "1.0.0",
+  "description": "CrazyFisher streamer landing page + admin CMS",
+  "workspaces": [
+    "apps/*",
+    "shared"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c green,magenta \"npm run dev -w @crazyfisher/api\" \"npm run dev -w @crazyfisher/web\"",
+    "build": "npm run build -w @crazyfisher/shared && npm run build -w @crazyfisher/api && npm run build -w @crazyfisher/web",
+    "lint": "npm run lint --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @crazyfisher/api",
+    "db:seed": "npm run db:seed -w @crazyfisher/api",
+    "db:reset": "npm run db:reset -w @crazyfisher/api"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

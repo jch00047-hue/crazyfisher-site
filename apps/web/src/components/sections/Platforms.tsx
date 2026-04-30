@@ -1,10 +1,11 @@
-import { Facebook, Twitch, Youtube, Instagram, ExternalLink } from "lucide-react";
+import { Facebook, Twitch, Youtube, Instagram, MessageSquare, ExternalLink } from "lucide-react";
 
 const meta: Record<string, { label: string; accent: string; icon: React.ComponentType<React.SVGProps<SVGSVGElement>> }> = {
   facebook: { label: "FB Gaming", accent: "#1877F2", icon: Facebook },
   twitch: { label: "Twitch", accent: "#9146FF", icon: Twitch },
   youtube: { label: "YouTube", accent: "#FF0033", icon: Youtube },
   instagram: { label: "Instagram", accent: "#E1306C", icon: Instagram },
+  discord: { label: "Discord", accent: "#5865F2", icon: MessageSquare },
 };
 
 export function Platforms({

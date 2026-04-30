@@ -36,6 +36,7 @@ async function main() {
     { platform: "twitch", url: "https://twitch.tv/crazyfisher18", order: 1, liveOverride: false },
     { platform: "youtube", url: "https://youtube.com/@CRazyfisher18", order: 2, liveOverride: false },
     { platform: "instagram", url: "https://instagram.com/crazyfisher18_julio", order: 3, liveOverride: false },
+    { platform: "discord", url: "https://discord.gg/NjjCBPH6Mx", order: 4, liveOverride: false },
   ];
   for (const l of links) {
     await prisma.link.upsert({
